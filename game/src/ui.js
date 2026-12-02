@@ -68,21 +68,39 @@ function trayWord(app) {
   return app.selected.map((i) => app.state.hand[i]).join("");
 }
 
+// The word the tray spells: the link tile plus the clicked tiles when
+// that makes a word (a chained word — click only its remaining tiles),
+// otherwise the clicked tiles on their own (a fresh word). A chained
+// word wins when both readings are words: it scores more.
+function effectiveWord(app) {
+  const tray = trayWord(app);
+  const link = app.state.linkTile;
+  if (link && tray) {
+    const chained = lookupWord(link + tray);
+    if (chained) return { word: link + tray, tiles: chained, chained: true };
+  }
+  if (tray) {
+    const fresh = lookupWord(tray);
+    if (fresh) return { word: tray, tiles: fresh, chained: false };
+  }
+  return null;
+}
+
 function trayTiles(app) {
   return app.selected.map((i) => app.state.hand[i]);
 }
 
 function tryPlay(app) {
-  const word = trayWord(app);
-  if (!word) return;
-  const tiles = lookupWord(word);
-  if (!tiles) {
+  const eff = effectiveWord(app);
+  if (!eff) {
+    const word = trayWord(app);
+    if (!word) return;
     app.state.message = { text: `"${word.toUpperCase()}" is not a word. Try another combination.`, kind: "error" };
     playError();
     render(app);
     return;
   }
-  const res = playWord(app.state, word);
+  const res = playWord(app.state, eff.word);
   if (!res.ok) {
     app.state.message = { text: res.reason, kind: "error" };
     playError();
@@ -193,10 +211,10 @@ function esc(s) {
 function render(app) {
   const st = app.state;
   const word = trayWord(app);
-  const tiles = word ? lookupWord(word) : null;
-  const chained = tiles && st.linkTile !== null && tiles[0] === st.linkTile;
+  const eff = effectiveWord(app);
+  const chained = eff ? eff.chained : false;
   const mult = chained ? st.chainLength + 1 : 1;
-  const preview = tiles ? basePoints(tiles) * mult : 0;
+  const preview = eff ? basePoints(eff.tiles) * mult : 0;
 
   const chainCards = st.played.map((p, idx) => {
     const prev = idx > 0 ? st.played[idx - 1] : null;
@@ -218,9 +236,14 @@ function render(app) {
     </button>`;
   }).join("");
 
-  const trayTilesHtml = app.selected.length
-    ? app.selected.map((i) => `<span class="tile tray-tile" data-i="${i}">${esc(st.hand[i])}</span>`).join("")
-    : `<span class="tray-empty">Click tiles (or press 1–${HAND_SIZE}) to spell a word</span>`;
+  // The link chip at the front of the tray: amber while the clicked
+  // tiles complete a chained word with it, dimmed otherwise.
+  const trayTilesHtml = (st.linkTile
+    ? `<span class="tile tray-link${eff && eff.chained ? "" : " off"}" title="${eff && eff.chained ? `Chains into ${esc(eff.word.toUpperCase())}!` : `Start your word with ${esc(st.linkTile)} to chain and multiply.`}">${esc(st.linkTile)}</span>`
+    : "")
+    + (app.selected.length
+      ? app.selected.map((i) => `<span class="tile tray-tile" data-i="${i}">${esc(st.hand[i])}</span>`).join("")
+      : `<span class="tray-empty">Click tiles (or press 1–${HAND_SIZE}) to spell a word${st.linkTile ? ` — or just the rest of a word starting with ${esc(st.linkTile)}` : ""}</span>`);
 
   const playable = st.phase === "playing" ? playableWords(st).length : 0;
   const wordsLeft = WORDS_PER_GAME - st.played.length;
@@ -254,11 +277,11 @@ function render(app) {
     <div class="tray-row">
       <div class="tray" aria-label="Word you are spelling">${trayTilesHtml}</div>
       <div class="tray-side">
-        <div class="preview">${tiles
-          ? `${chained ? `CHAIN x${mult} — ` : ""}+${preview} points`
+        <div class="preview">${eff
+          ? `${chained ? `CHAIN x${mult} — ${esc(eff.word.toUpperCase())} ` : `${esc(eff.word.toUpperCase())} `}+${preview} points`
           : word ? "Not a word" : `${wordsLeft} word${wordsLeft === 1 ? "" : "s"} left`}</div>
         <div class="tray-actions">
-          <button id="playBtn" class="btn primary" ${tiles ? "" : "disabled"}>Play word</button>
+          <button id="playBtn" class="btn primary" ${eff ? "" : "disabled"}>Play word</button>
           <button id="clearBtn" class="btn" ${app.selected.length ? "" : "disabled"}>Clear</button>
         </div>
       </div>
@@ -315,7 +338,7 @@ function helpOverlay() {
       <p class="lede">Words are built from <strong>syllable tiles</strong> — every tile is one spoken chunk, like <b>CO</b>, <b>BA</b> or <b>TER</b>. Click tiles to spell a word, then play it.</p>
       <ol class="rules">
         <li><strong>Spell any word</strong> from your 8 tiles. Every word scores its tiles' points.</li>
-        <li><strong>Chain it:</strong> if your word <em>starts</em> with the last tile of the previous word, it extends the chain — and its points are <strong>multiplied by the chain length</strong> (x2, x3, x4...).</li>
+        <li><strong>Chain it:</strong> if your word <em>starts</em> with the last tile of the previous word, it extends the chain — and its points are <strong>multiplied by the chain length</strong> (x2, x3, x4...). The link tile is already waiting at the front of your tray, so click just the remaining tiles (for example, with link <strong>NE</strong>, click <strong>ON</strong> to play <strong>NEON</strong>).</li>
         <li><strong>Splice bonus:</strong> a 3-tile word (6 letters, like BA-NA-NA) earns +10.</li>
         <li><strong>8 words per game.</strong> Long chains win: a word chained at x5 is worth five times its tiles.</li>
         <li><strong>Stuck?</strong> Hint shows a word your hand can spell. Redraw swaps your whole hand once per game — your chain survives.</li>

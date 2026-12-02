@@ -292,6 +292,22 @@ body {
 
 .tray-tile { flex: 0 0 auto; min-width: 64px; cursor: pointer; }
 
+.tray-link {
+  flex: 0 0 auto;
+  min-width: 52px;
+  padding: 10px 8px;
+  font-size: 22px;
+  background: var(--amber);
+  border-color: var(--amber);
+  color: #fff;
+}
+
+.tray-link.off {
+  background: var(--tile);
+  border-style: dashed;
+  color: var(--amber);
+}
+
 /* ---- Controls ---- */
 .controls {
   display: flex;

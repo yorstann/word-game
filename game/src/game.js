@@ -10,6 +10,21 @@ export const HAND_SIZE = 8;
 export const WORDS_PER_GAME = 8;
 export const REDRAWS_PER_GAME = 1;
 export const SPLICE_BONUS = 10; // a 3-tile word (6 letters) earns +10
+export const GRAND_BONUS = 20; // a 4+ tile word (8+ letters) earns +20
+// Star thresholds for the end-of-game rating (greedy-bot games score
+// a median of ~52 and a 90th percentile of ~92, so a human who chains
+// well can reach three stars, and most finished games earn at least one).
+export const STAR_1 = 40;
+export const STAR_2 = 70;
+export const STAR_3 = 110;
+
+export function starCount(score) {
+  return score >= STAR_3 ? 3 : score >= STAR_2 ? 2 : score >= STAR_1 ? 1 : 0;
+}
+
+export function starTitle(stars) {
+  return ["Keep chaining!", "Word Finder", "Chain Builder", "SYLLINK Master"][stars];
+}
 
 // A fresh game. seed drives the bag shuffle; omit it for a random game.
 export function newGame(seed = randomSeed()) {
@@ -25,6 +40,7 @@ export function newGame(seed = randomSeed()) {
     score: 0,
     redrawsLeft: REDRAWS_PER_GAME,
     hintsUsed: 0,
+    bestWord: null, // { word, points } — the highest-scoring single word
     phase: "playing", // "playing" | "over"
     message: { text: "Spell a word from your tiles.", kind: "info" },
     best: 0,
@@ -50,10 +66,11 @@ export function drawUp(state) {
   }
 }
 
-// Base points for a word's tiles, before the chain multiplier.
+// Base points for a word's tiles, before the chain multiplier:
+// a 3-tile word earns the splice bonus, a 4+ tile word the grand one.
 export function basePoints(tiles) {
   return tiles.reduce((s, t) => s + tilePoints(t), 0) +
-    (tiles.length >= 3 ? SPLICE_BONUS : 0);
+    (tiles.length >= 4 ? GRAND_BONUS : tiles.length >= 3 ? SPLICE_BONUS : 0);
 }
 
 // Every word the hand can spell right now, chained ones first.
@@ -95,6 +112,9 @@ export function playWord(state, word) {
   state.hand = hand;
   state.played.push({ word, tiles, points, base, mult, chained });
   state.score += points;
+  if (!state.bestWord || points > state.bestWord.points) {
+    state.bestWord = { word, points };
+  }
   state.chainLength = chained ? state.chainLength + 1 : 1;
   state.linkTile = tiles[tiles.length - 1];
   drawUp(state);
@@ -115,10 +135,20 @@ export function playWord(state, word) {
   return { ok: true, points, mult, chained, tiles };
 }
 
-// Swap the whole hand for fresh tiles. One free redraw per game.
+// Swap the whole hand for fresh tiles. One free redraw per game —
+// and a rescue redraw whenever the hand is dead (no word spellable),
+// even with none left, so a game can never stall with no move.
 export function redrawHand(state) {
   if (state.phase !== "playing") return { ok: false, reason: "The game is over." };
-  if (state.redrawsLeft <= 0) return { ok: false, reason: "No redraws left." };
+  if (state.redrawsLeft <= 0) {
+    if (playableWords(state).length > 0) return { ok: false, reason: "No redraws left." };
+    state.bag.push(...state.hand);
+    state.bag = shuffle(state.bag, state.rng);
+    state.hand = [];
+    drawUp(state);
+    state.message = { text: "No word possible — fresh tiles, on the house. Your chain is safe.", kind: "info" };
+    return { ok: true, rescued: true };
+  }
   state.redrawsLeft -= 1;
   state.bag.push(...state.hand);
   state.bag = shuffle(state.bag, state.rng);
@@ -147,24 +177,5 @@ export function longestChain(state) {
   return best;
 }
 
-// ---- Deterministic demo states for the screenshots -----------------
-// A shot renders a fixed moment of a game played by the greedy bot
-// (always the best word, chained when possible) from a seeded bag, so
-// every screenshot is reproducible from its seed alone.
-export function demoState(shot, seed = 1) {
-  const state = newGame(seed);
-  const plays = shot === "end" ? WORDS_PER_GAME : shot === "play" ? 3 : 0;
-  for (let i = 0; i < plays; i++) {
-    const found = findPlay(state.linkTile, state.hand);
-    if (!found) break;
-    playWord(state, found.word);
-  }
-  if (shot === "play") {
-    state.message = {
-      text: `CHAIN x${Math.max(1, state.chainLength)} — your move! Chain from ${String(state.linkTile).toUpperCase()}.`,
-      kind: "chain",
-    };
-  }
-  if (shot === "start") state.phase = "start";
-  return state;
-}
+// Deterministic demo states live in demo.js (the screenshots' states).
+

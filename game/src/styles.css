@@ -45,7 +45,7 @@ body {
 }
 
 .logo {
-  font-size: 40px;
+  font-size: 44px;
   font-weight: 900;
   letter-spacing: 0.06em;
   line-height: 1;
@@ -123,10 +123,10 @@ body {
 /* ---- Chain strip ---- */
 .chain-strip {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
-  min-height: 74px;
+  min-height: 88px;
   padding: 10px;
-  overflow-x: auto;
   background: var(--paper-2);
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -173,13 +173,13 @@ body {
 .mini-tile.link { background: var(--amber); border-color: var(--amber); color: #fff; }
 
 .chain-word-text {
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 
-.chain-pts { font-size: 13px; font-weight: 700; color: var(--teal); }
+.chain-pts { font-size: 14px; font-weight: 800; color: var(--amber); }
 
 .chain-join { font-size: 11px; color: var(--amber); font-weight: 700; }
 
@@ -197,7 +197,7 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 84px;
+  min-height: 96px;
   padding: 10px 12px;
   background: var(--tile);
   border: 2px dashed var(--line);
@@ -215,7 +215,7 @@ body {
 }
 
 .preview {
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 800;
   text-align: right;
   color: var(--teal-dark);
@@ -244,12 +244,12 @@ body {
 .tile {
   flex: 1;
   position: relative;
-  min-height: 84px;
+  min-height: 94px;
   border: 2px solid var(--line);
   border-radius: 12px;
   background: var(--tile);
-  box-shadow: var(--shadow);
-  font-size: 26px;
+  box-shadow: 0 3px 10px rgba(23, 63, 58, 0.18);
+  font-size: 30px;
   font-weight: 800;
   text-transform: uppercase;
   color: var(--ink);
@@ -264,6 +264,7 @@ body {
   border-color: var(--tile-sel);
   color: #fff;
   transform: translateY(-4px);
+  box-shadow: 0 0 0 3px var(--amber), 0 4px 12px rgba(23, 63, 58, 0.25);
 }
 
 .tile.hint-flash {
@@ -290,7 +291,14 @@ body {
 
 .tile.selected .tile-key { color: #c8e6e2; }
 
-.tray-tile { flex: 0 0 auto; min-width: 64px; cursor: pointer; }
+.tray-tile {
+  flex: 0 0 auto;
+  min-width: 64px;
+  cursor: pointer;
+  background: var(--tile-sel);
+  border-color: var(--tile-sel);
+  color: #fff;
+}
 
 .tray-link {
   flex: 0 0 auto;
@@ -343,6 +351,21 @@ body {
   color: var(--ink-soft);
 }
 
+/* ---- Goal bar: star targets and best word, live ---- */
+.goalbar {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 9px 12px;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.goalbar strong { color: var(--amber); }
+
 .foot {
   margin-top: 16px;
   padding-top: 10px;
@@ -377,6 +400,51 @@ body {
 .panel h2 { margin: 0 0 8px; font-size: 30px; color: var(--teal-dark); }
 
 .lede { font-size: 16px; line-height: 1.45; }
+
+/* ---- How-to-play: three visual steps, not a wall of text ---- */
+.howto-step {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin: 14px 0;
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.howto-num {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--teal);
+  color: #fff;
+  border-radius: 50%;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.howto-tiles {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 8px;
+  font-size: 16px;
+}
+
+.mini-tile.big { font-size: 16px; padding: 6px 10px; }
+
+.howto-arrow { font-size: 18px; font-weight: 800; color: var(--amber); }
+
+/* ---- End of game: stars ---- */
+.stars { font-size: 44px; line-height: 1; letter-spacing: 6px; margin: 4px 0 2px; }
+
+.star { color: var(--line); }
+
+.star.on { color: var(--amber); }
+
+.star-title { font-size: 20px; font-weight: 800; color: var(--teal-dark); margin: 2px 0 10px; }
 
 .rules { font-size: 15px; line-height: 1.55; padding-left: 22px; }
 

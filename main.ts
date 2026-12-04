@@ -12,9 +12,10 @@
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 //
 // The screenshots are deterministic demo states of the real game:
-//   ?shot=start&seed=1  the how-to-play screen
-//   ?shot=play&seed=3   a round in progress, chain x3
-//   ?shot=end&seed=1    the end of a game, 8/8 words
+//   ?shot=cover&seed=134  mid-game, chain x5, a chained word spelled in the tray
+//   ?shot=start&seed=1    the how-to-play screen
+//   ?shot=play&seed=94    a round in progress, chaining LATINO for +64
+//   ?shot=end&seed=134    the end of a game, 8/8 words, 156 points, chain x8
 
 import { cpSync, existsSync, mkdirSync, rmSync, readdirSync, writeFileSync } from 'node:fs';
 import { closeSync, lstatSync, openSync, readSync } from 'node:fs';

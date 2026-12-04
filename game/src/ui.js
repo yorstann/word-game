@@ -4,15 +4,20 @@ import { WORDS, lookupWord, tilePoints } from "./words.js";
 import {
   HAND_SIZE,
   WORDS_PER_GAME,
+  STAR_1,
+  STAR_2,
+  STAR_3,
   basePoints,
-  demoState,
   hint,
   longestChain,
   newGame,
   playableWords,
   playWord,
   redrawHand,
+  starCount,
+  starTitle,
 } from "./game.js";
+import { demoState } from "./demo.js";
 import {
   isMuted,
   playChain,
@@ -24,6 +29,9 @@ import {
 } from "./sound.js";
 
 const BEST_KEY = "syllink-best";
+
+// The tile count for the footer, computed once from the word list.
+const TILE_COUNT = new Set(WORDS.flatMap(([, t]) => t)).size;
 
 function loadBest() {
   try {
@@ -57,6 +65,9 @@ export function startApp() {
     showHelp: shot === "start",
     muted: isMuted(),
   };
+  // A demo shot pre-selects its word, so the tray shows a word being
+  // spelled instead of sitting empty.
+  if (shot && app.state.demoSelected) app.selected = [...app.state.demoSelected];
   if (shot === "start") app.state.phase = "start";
   wireKeyboard(app);
   render(app);
@@ -290,15 +301,19 @@ function render(app) {
     <div class="hand" aria-label="Your tiles">${handTiles}</div>
     <div class="controls">
       <button id="hintBtn" class="btn">Hint</button>
-      <button id="redrawBtn" class="btn" ${st.redrawsLeft > 0 && st.phase === "playing" ? "" : "disabled"}>Redraw (${st.redrawsLeft} left)</button>
+      <button id="redrawBtn" class="btn" ${(st.redrawsLeft > 0 || playable === 0) && st.phase === "playing" ? "" : "disabled"}>${playable === 0 && st.redrawsLeft === 0 ? "Rescue redraw" : `Redraw (${st.redrawsLeft} left)`}</button>
       <button id="helpBtn" class="btn">How to play</button>
       <button id="soundBtn" class="btn">${app.muted ? "Sound: off" : "Sound: on"}</button>
       <button id="newBtn" class="btn">New game</button>
     </div>
+    <div class="goalbar">
+      <span>Target: <strong>★ ${STAR_1}</strong> · <strong>★★ ${STAR_2}</strong> · <strong>★★★ ${STAR_3}</strong></span>
+      <span>${st.bestWord ? `Best word: <strong>${esc(st.bestWord.word.toUpperCase())} +${st.bestWord.points}</strong>` : "Best word: —"}</span>
+    </div>
     <div class="keys">Keys: 1–${HAND_SIZE} pick a tile · Enter play · Backspace undo · H hint · R redraw</div>
   </main>
 
-  <footer class="foot">447 words · 72 syllable tiles · every word you play can chain the next one — the longer the chain, the bigger the multiplier.</footer>
+  <footer class="foot">${WORDS.length} words · ${TILE_COUNT} syllable tiles · every word you play can chain the next one — the longer the chain, the bigger the multiplier.</footer>
 
   ${app.showHelp ? helpOverlay() : ""}
   ${st.phase === "over" ? endOverlay(app) : ""}
@@ -333,17 +348,29 @@ function render(app) {
 
 function helpOverlay() {
   return `<div class="overlay" role="dialog" aria-label="How to play">
-    <div class="panel">
+    <div class="panel howto">
       <h2>How to play SYLLINK</h2>
-      <p class="lede">Words are built from <strong>syllable tiles</strong> — every tile is one spoken chunk, like <b>CO</b>, <b>BA</b> or <b>TER</b>. Click tiles to spell a word, then play it.</p>
-      <ol class="rules">
-        <li><strong>Spell any word</strong> from your 8 tiles. Every word scores its tiles' points.</li>
-        <li><strong>Chain it:</strong> if your word <em>starts</em> with the last tile of the previous word, it extends the chain — and its points are <strong>multiplied by the chain length</strong> (x2, x3, x4...). The link tile is already waiting at the front of your tray, so click just the remaining tiles (for example, with link <strong>NE</strong>, click <strong>ON</strong> to play <strong>NEON</strong>).</li>
-        <li><strong>Splice bonus:</strong> a 3-tile word (6 letters, like BA-NA-NA) earns +10.</li>
-        <li><strong>8 words per game.</strong> Long chains win: a word chained at x5 is worth five times its tiles.</li>
-        <li><strong>Stuck?</strong> Hint shows a word your hand can spell. Redraw swaps your whole hand once per game — your chain survives.</li>
-      </ol>
-      <p class="example">Example chain: <b>CO-CO</b> → <b>CO-NE</b> → <b>NE-ON</b> — each word starts with the tile the last one ended on.</p>
+      <p class="lede">Words are built from <strong>syllable tiles</strong> — every tile is one spoken chunk. Click tiles to spell a word, then play it.</p>
+      <div class="howto-step">
+        <span class="howto-num">1</span>
+        <div>
+          <strong>Spell any word</strong> from your 8 tiles.
+          <div class="howto-tiles"><span class="mini-tile big">CO</span><span class="mini-tile big">CO</span><span class="howto-arrow">→</span><strong>COCO +4</strong></div>
+        </div>
+      </div>
+      <div class="howto-step">
+        <span class="howto-num">2</span>
+        <div>
+          <strong>Chain it:</strong> start your word with the last tile of the last word — its points <strong>multiply</strong> (x2, x3, x4…).
+          <div class="howto-tiles"><span class="mini-tile big link">NE</span><span class="mini-tile big">ON</span><span class="howto-arrow">→</span><strong>NEON x2 +8</strong></div>
+        </div>
+      </div>
+      <div class="howto-step">
+        <span class="howto-num">3</span>
+        <div>
+          <strong>8 words per game.</strong> Long words pay more: 6 letters +10, 8 letters +20. Reach <strong>${STAR_3} points for ★★★</strong>.
+        </div>
+      </div>
       <p class="controls-note">Controls: click tiles or press 1–8 · Enter plays · Backspace undoes · H hint · R redraw.</p>
       <button id="closeHelp" class="btn primary big">Start playing</button>
     </div>
@@ -353,19 +380,24 @@ function helpOverlay() {
 function endOverlay(app) {
   const st = app.state;
   const longest = longestChain(st);
+  const stars = starCount(st.score);
   const isBest = st.score >= app.best && st.score > 0;
+  const starRow = [1, 2, 3].map((n) => `<span class="star${n <= stars ? " on" : ""}">★</span>`).join("");
   return `<div class="overlay" role="dialog" aria-label="Game over">
     <div class="panel">
       <h2>Game over!</h2>
+      <div class="stars" aria-label="${stars} of 3 stars">${starRow}</div>
+      <p class="star-title">${starTitle(stars)}</p>
       <div class="final-score">${st.score}<span> points</span></div>
       ${isBest ? `<p class="new-best">New best score!</p>` : `<p class="muted">Best: ${app.best} points</p>`}
       <ul class="stats">
         <li>Words played: <strong>${st.played.length} / ${WORDS_PER_GAME}</strong></li>
+        <li>Best word: <strong>${st.bestWord ? `${esc(st.bestWord.word.toUpperCase())} +${st.bestWord.points}` : "—"}</strong></li>
         <li>Longest chain: <strong>x${longest}</strong></li>
         <li>Chained words: <strong>${st.played.filter((p) => p.chained).length}</strong></li>
         <li>Hints used: <strong>${st.hintsUsed}</strong></li>
       </ul>
-      <p class="muted">Tip: keep the chain alive — a x5 word is worth five times its tiles.</p>
+      <p class="muted">Tip: ${STAR_3} points earns ★★★ — keep the chain alive, a x5 word is worth five times its tiles.</p>
       <button id="againBtn" class="btn primary big">Play again</button>
     </div>
   </div>`;
